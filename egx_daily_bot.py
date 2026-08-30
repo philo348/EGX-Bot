@@ -1,3 +1,4 @@
+import os
 import json
 import requests
 import feedparser
@@ -5,7 +6,7 @@ import yfinance as yf
 from newspaper import Article
 from google import genai
 from google.genai import types
-import os
+
 # ==================== CONFIGURATION ====================
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -15,16 +16,20 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 # =======================================================
 
 def send_telegram_alert(message: str) -> bool:
-    """Dispatches markdown-formatted alert directly to Telegram."""
+    """Dispatches HTML-formatted alert directly to Telegram."""
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
     payload = {
         "chat_id": TELEGRAM_CHAT_ID,
         "text": message,
-        "parse_mode": "Markdown",
+        "parse_mode": "HTML",
         "disable_web_page_preview": False
     }
     response = requests.post(url, json=payload, timeout=10)
-    return response.status_code == 200
+    
+    if response.status_code != 200:
+        print(f"Telegram API Error: {response.text}")
+        return False
+    return True
 
 def get_egx_price(ticker: str):
     """Retrieves current/closing price on the Egyptian Exchange."""
@@ -76,7 +81,7 @@ def analyze_article_with_llm(article_text: str) -> dict:
     """
     
     response = client.models.generate_content(
-        model="gemini-3.6-flash",
+        model="gemini-2.5-flash",
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json"
@@ -85,7 +90,6 @@ def analyze_article_with_llm(article_text: str) -> dict:
     return json.loads(response.text)
 
 def run_pipeline():
-    # Primary Egyptian business news RSS feed
     rss_feed = "https://dailynewsegypt.com/category/business/feed/"
     
     print("Scraping latest EGX financial articles...")
@@ -103,15 +107,15 @@ def run_pipeline():
         price = get_egx_price(ticker) if ticker != "N/A" else "N/A"
         
         message = (
-            f"🚨 *EGX Deal Alert: {analysis.get('company_name')}*\n"
+            f"🚨 <b>EGX Deal Alert: {analysis.get('company_name')}</b>\n"
             f"━━━━━━━━━━━━━━━━━━━\n"
-            f"📌 *Ticker:* `{ticker}` | *Market Price:* `{price} EGP`\n"
-            f"💼 *Type:* {analysis.get('event_type')}\n"
-            f"💰 *Deal Size/Valuation:* {analysis.get('valuation_or_size')}\n"
-            f"📊 *Sentiment Score:* `{analysis.get('sentiment_score')}/10`\n\n"
-            f"📝 *Summary:*\n{analysis.get('summary')}\n\n"
-            f"🎯 *What to look at:*\n{analysis.get('actionable_takeaway')}\n\n"
-            f"[Source Article]({item['url']})"
+            f"📌 <b>Ticker:</b> <code>{ticker}</code> | <b>Market Price:</b> <code>{price} EGP</code>\n"
+            f"💼 <b>Type:</b> {analysis.get('event_type')}\n"
+            f"💰 <b>Deal Size/Valuation:</b> {analysis.get('valuation_or_size')}\n"
+            f"📊 <b>Sentiment Score:</b> <code>{analysis.get('sentiment_score')}/10</code>\n\n"
+            f"📝 <b>Summary:</b>\n{analysis.get('summary')}\n\n"
+            f"🎯 <b>What to look at:</b>\n{analysis.get('actionable_takeaway')}\n\n"
+            f"<a href='{item['url']}'>Source Article</a>"
         )
         
         delivered = send_telegram_alert(message)
