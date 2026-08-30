@@ -5,12 +5,11 @@ import yfinance as yf
 from newspaper import Article
 from google import genai
 from google.genai import types
-
+import os
 # ==================== CONFIGURATION ====================
-GEMINI_API_KEY = "GEMINI_API_KEY"
-
-TELEGRAM_BOT_TOKEN = "YOUR_TELEGRAM_BOT_TOKEN"
-TELEGRAM_CHAT_ID = "YOUR_TELEGRAM_CHAT_ID"
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 # =======================================================
